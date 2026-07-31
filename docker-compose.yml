@@ -1,0 +1,40 @@
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    # log-bin-trust-function-creators: V4__fichaje.sql crea triggers (CLAUDE.md
+    # #5.7); MySQL exige el privilegio SUPER para CREATE TRIGGER/FUNCTION con
+    # el binlog activo salvo que se active esta variable, y el usuario de la
+    # app (rotahost) no tiene SUPER a proposito.
+    command: ["--log-bin-trust-function-creators=1"]
+    environment:
+      MYSQL_DATABASE: rotahost
+      MYSQL_USER: rotahost
+      MYSQL_PASSWORD: rotahost
+      MYSQL_ROOT_PASSWORD: rotahost
+    ports:
+      - "${DB_HOST_PORT:-3306}:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-protahost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://db:3306/rotahost?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: rotahost
+      DB_PASSWORD: rotahost
+      JWT_SECRET: ${JWT_SECRET:?falta JWT_SECRET en el entorno}
+    ports:
+      - "8080:8080"
+
+volumes:
+  db_data:
